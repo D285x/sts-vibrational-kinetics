@@ -1,0 +1,383 @@
+\documentclass[reprint,pra,amsmath,amssymb,superscriptaddress,floatfix]{revtex4-2}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{braket}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage[version=4]{mhchem}
+\usepackage{quantikz}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,nameinlink]{cleveref}
+\crefname{section}{Section}{Sections}
+\newcommand{\Nt}{\ce{N2}}
+\newcommand{\Ot}{\ce{O2}}
+\newcommand{\Ar}{\ce{Ar}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\repourl}{https://github.com/D285x/sts-vibrational-kinetics}
+\sisetup{detect-all,range-phrase={ to },range-units=single}
+
+\begin{document}
+
+\title{Reading a Physical Observable from Noisy Quantum Hardware: State-to-State Vibrational Relaxation of \ce{N2} by Direct Energy Estimation}
+
+\author{Shaun Praneeth Raj}
+\email{shaunpraneethraj06@gmail.com}
+\affiliation{Department of Electronics and Communication Engineering, Anurag University, Hyderabad, Telangana 500088, India}
+
+\date{\today}
+
+\begin{abstract}
+Vibrational relaxation behind hypersonic shocks is described by state-to-state master equations. For a diatomic molecule dilute in an inert bath the master equation is linear, and a similarity transformation built from the Boltzmann distribution maps it onto imaginary-time evolution under a real symmetric generator. This is used to simulate the relaxation of \Nt{} in \Ar{} at \SI{5000}{\kelvin} on IBM Heron processors with a spectral circuit of 46 two-qubit gates. Reading level populations from measured probabilities fails at early times: in this encoding any uniform noise is read as the equilibrium distribution at twice the bath temperature, and a principal-component analysis of 32 hardware circuits shows that 97.7\,\% of the error lies along one direction, aligned with global depolarizing noise. Measuring the mean vibrational energy directly as an overlap, calibrated by a circuit of the same structure whose long-time answer is the Boltzmann distribution, keeps the signal above this floor. Over seven runs on two processors, Landau--Teller fits give a relaxation time of $0.85\pm0.13\,\tau$ with free end points ($0.86\pm0.17\,\tau$ with the exact end points fixed) against $0.974\tau$ exact, a systematic underestimate of about 12\,\%, and on hardware and on a simulator the calibration recovers individual energies more accurately than zero-noise extrapolation, at a third to a fifth of the gates. The accuracy is limited by gate noise that varies between circuits of identical structure by about 0.02 in the noise fraction, not by shot noise. Landau--Teller relaxation itself remains more accurate and far cheaper at this size, so the contribution is a readout method and a measured error budget rather than an improvement on classical models.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+\label{sec:intro}
+
+A vehicle entering the atmosphere at hypersonic speed compresses the gas ahead of it in a thin shock. Translation and rotation equilibrate within a few collisions, but vibration lags: the vibrational energy content relaxes over thousands of collisions, and its evolution controls how much energy is available for dissociation and, in turn, the heat load on the vehicle \cite{Park1993,NagnibedaKustova2009}. The most detailed description follows the population of every vibrational level, the state-to-state (STS) approach \cite{NagnibedaKustova2009,Capitelli2000}, at a cost that grows with the number of levels, species and spatial cells.
+
+The populations obey a system of ordinary differential equations. When the molecule of interest is dilute in a monatomic bath, only vibration-translation (V-T) collisions with the bath matter, and the system is linear. Linear differential equations are a natural target for quantum algorithms \cite{Berry2014,Gilyen2019,AnLiuLin2023}, and dissipative, non-unitary evolution can be embedded in unitary circuits with ancilla qubits \cite{Hu2020,Schlimgen2021}. Demonstrations on present hardware, however, face a basic obstacle: the answer of interest is a physical quantity, while the hardware returns noisy measurement probabilities.
+
+The work makes four contributions.
+\begin{enumerate}
+\item Detailed balance is shown to make the symmetrized STS generator real and symmetric, so V-T relaxation is imaginary-time evolution with the Boltzmann distribution as its ground state, and a spectral circuit whose gate structure is independent of time is given (\cref{sec:model,sec:circuits}).
+\item The population-recovery approach is run on IBM hardware, and the reason it fails at early times is identified: through the population map, uniform noise reads as a Boltzmann distribution at $2T$ (\cref{sec:population}).
+\item The noise model is tested on the data before it is used: a principal-component analysis of 32 hardware circuits shows the errors are effectively one-dimensional and aligned with global depolarizing noise (\cref{sec:pca}).
+\item The mean vibrational energy is measured directly as an overlap and calibrated by a circuit of the same structure with a closed-form answer. Seven runs on two processors, including repeats with the protocol fixed in advance and paired runs that apply both calibrations to the same shots, measure how well the relaxation time is recovered and what limits it, and zero-noise extrapolation is compared on a simulator and on hardware (\cref{sec:overlap,sec:repeats,sec:paired,sec:zne}).
+\end{enumerate}
+No quantum advantage is claimed. The system is small enough to solve classically, and the spectral circuit uses a classical diagonalization. The aim is a hardware-validated pipeline, an error model tested on data, and a measurement strategy that carries over to the scalable algorithms.
+
+\section{Related Work}
+\label{sec:related}
+
+\emph{Quantum algorithms for classical master equations.} Kabengele \emph{et al.} \cite{Kabengele2024} solved the chemical master equation of the Schl\"ogl model on IBM hardware. They made the generator Hermitian by a block embedding or by the product $QQ^\dagger$, which doubles the basis or squares the spectrum, and recovered spectra and the steady state, with root-mean-square deviations of 3 to 5\,\%; the time evolution was not run on hardware. Ikeda \emph{et al.} \cite{Ikeda2026} constructed block encodings of non-symmetric rate matrices for polymerization kinetics, with resource estimates but no hardware runs. Tennie and Magri \cite{TennieMagri2025} discretized the Fokker--Planck equation into a linear, non-normal master equation and integrated it with block encoding, Schr\"odingerisation and a linear combination of unitaries. Mahassen \emph{et al.} \cite{Mahassen2026} Hermitianized Fokker--Planck generators by the square root of the stationary density, the continuous analogue of the transformation in \cref{sec:model}, which was stated earlier for detailed-balance master equations of classical Ising dynamics \cite{KanekoNishimori2015}. For reversible Markov chains this symmetrization is the standard construction behind quantum walks \cite{Szegedy2004} and the quantum simulation of classical annealing, where the Hamiltonian has the ground state $\sum_x\sqrt{\pi_x}\ket{x}$ \cite{Somma2008}; it is used here as such, not claimed as new. The present work keeps the basis size, resolves the full time dependence on hardware, and applies the mapping to a gas-kinetic problem.
+
+\emph{Non-unitary evolution on hardware.} The single-ancilla embedding used here is the Sz.-Nagy dilation of Hu \emph{et al.} \cite{Hu2020}. Schlimgen \emph{et al.} \cite{Schlimgen2021} decomposed general non-unitary operators into a few unitaries, and Dan \emph{et al.} \cite{DanGevaBatista2025} used dilation to simulate non-Markovian open-system dynamics on IBM processors. Exact single-ancilla dilations \cite{Mehta2025} and a qubit-efficient single-ancilla algorithm for linear differential equations \cite{FangGeorgeTong2025} have been proposed for larger problems.
+
+\emph{Quantum computing for aerospace and reacting flows.} Givi \emph{et al.} \cite{Givi2020} surveyed the prospects of quantum computing for aeroscience. Xu \emph{et al.} \cite{Xu2019} proposed a quantum algorithm for a reactant conversion rate in turbulence, and Gaitan \cite{Gaitan2020} simulated compressible nozzle flow with shock capture. Lu and Yang \cite{LuYang2023} mapped dissipative reacting-flow transport to a Hermitian problem in a larger space, validated on simulators, and Zhang \emph{et al.} \cite{Zhang2025PDF} extracted statistical moments of the final state instead of performing tomography, the counterpart of the overlap readout in \cref{sec:overlap}. Carleman linearization has been proposed to bring nonlinear chemical kinetics within reach of quantum linear solvers \cite{Akiba2023,Liu2021Carleman}.
+
+\emph{State-to-state kinetics in hypersonics.} Classical STS models are reviewed in \cite{Chu2026}, which covers no quantum-computing approach. Multiquantum V-T rates for \Ot{} and \Nt{} have been used in flow simulations from Mach 7 to 20 \cite{Josyula2019}, and state-resolved \Ot{}--\Nt{} kinetics has been built from trajectory calculations \cite{AndrienkoBoyd2017}. Time-resolved dissipative population dynamics has been run on quantum hardware for quantum open systems: non-Markovian dynamics \cite{HeadMarsden2021}, exciton transfer in the Fenna--Matthews--Olson complex \cite{Hu2022FMO}, generalized quantum master equations \cite{Wang2023GQME} and electron transfer \cite{Gajewski2026}. To the author's knowledge, the present work is the first time-resolved simulation of a classical state-to-state (Pauli) master equation for an air species on quantum hardware; earlier hardware work on classical master equations obtained spectra or steady states \cite{Kabengele2024}.
+
+\emph{Error mitigation.} Zero-noise extrapolation and probabilistic error cancellation \cite{Temme2017} and Clifford data regression \cite{Czarnik2021} are general-purpose alternatives; zero-noise extrapolation is compared with the present calibration in \cref{sec:zne}. The reference-circuit correction is closest to the noise-estimation circuits of Urbanek \emph{et al.} \cite{Urbanek2021}, which estimate the global depolarizing rate from a circuit that has a structure similar to the target circuit, a well-defined output and a classically simulable answer, and to the global depolarizing model of Vovrosh \emph{et al.} \cite{Vovrosh2021}. Two later approaches also calibrate with circuits derived from the target: Rahman \emph{et al.} \cite{Rahman2022} run the circuit forward and backward in time, and Farrell \emph{et al.} \cite{Farrell2024} set all circuit parameters to zero, which turns the target into the identity, and fit one decoherence factor per operator at up to 100 qubits. Farrell \emph{et al.} note that this assumes noise that does not depend on the single-qubit angles. The present work differs in two ways. The energy-circuit reference sits at a physical stationary state rather than at an identity or Clifford point: it is the target circuit itself at $t=10\tau$, where the Boltzmann fixed point of the master equation supplies the answer. It therefore keeps every gate and rotation angle of a genuine evolution, which removes the assumption on angle-independent noise; the single noise fraction $e$ plays the role of a per-operator decoherence factor for the one overlap measured. Second, the residual error of such a correction is measured rather than assumed: paired runs apply it and a per-time calibration to the same shots, and the variation of gate noise between circuits of identical structure is quantified on two processors (\cref{sec:overlap,sec:paired}).
+
+\section{Model}
+\label{sec:model}
+
+\subsection{Master equation}
+Let $x_v$ be the fraction of \Nt{} molecules in vibrational level $v=0,\dots,N-1$. With \Nt{} dilute in \Ar{} at fixed translational temperature $T$, single-quantum V-T transitions give
+\begin{equation}
+\dot{\mathbf x}=K\mathbf x,
+\label{eq:master}
+\end{equation}
+with $K_{v-1,v}=k_{v\to v-1}$, $K_{v,v-1}=k_{v-1\to v}$ and $K_{vv}=-\sum_{w\neq v}K_{wv}$. Columns of $K$ sum to zero, so $\sum_vx_v=1$ is conserved. Level energies are anharmonic, $G(v)=\omega_e(v+\tfrac12)-\omega_ex_e(v+\tfrac12)^2$ with $\omega_e=\SI{2358.57}{\per\cm}$ and $\omega_ex_e=\SI{14.324}{\per\cm}$ \cite{HuberHerzberg1979}.
+
+\subsection{Rates}
+Downward rates follow single-quantum Schwartz--Slawsky--Herzfeld (SSH) scaling \cite{SSH1952}, $k_{v\to v-1}=v\,k_{10}\,e^{\delta(v-1)}$, with $\delta=0$ in this work. The constant $k_{10}=[\tau(1-e^{-\theta_v/T})]^{-1}$ is fixed by the Millikan--White relaxation time $\tau$ \cite{MillikanWhite1963}; with this choice a harmonic ladder starting from a Boltzmann distribution relaxes exactly with the Landau--Teller law \cite{LandauTeller1936,MontrollShuler1957}. Because $k_{10}$ is normalized to the Millikan--White time, only the scaling of the rates with $v$ enters. Forced-harmonic-oscillator rates \cite{Adamovich1998} or trajectory-based rates would change that scaling and add multi-quantum transitions; since every hardware result is compared with the exact solution of the same model, the rate model does not enter the hardware error budget, and its physical consequences are discussed in \cref{sec:air}. Upward rates follow from detailed balance, $k_{v-1\to v}=k_{v\to v-1}e^{-(E_v-E_{v-1})/k_BT}$. For \Nt{}--\Ar{} (reduced mass 16.47) at $T=\SI{5000}{\kelvin}$ and \SI{1}{atm}, $\tau=\SI{8.85}{\micro\second}$. The initial state is Boltzmann at \SI{300}{\kelvin}, representing gas that is vibrationally cold immediately behind the shock.
+
+\subsection{Imaginary-time form}
+With $D=\mathrm{diag}(\sqrt{B_v})$ and $B_v\propto e^{-E_v/k_BT}$, define $S=D^{-1}KD$ and $\mathbf y=D^{-1}\mathbf x$. Then $\dot{\mathbf y}=S\mathbf y$ and $S_{wv}=K_{wv}\sqrt{B_v/B_w}$. Detailed balance makes $S$ symmetric; this is the standard symmetrization of reversible Markov generators \cite{Szegedy2004,Somma2008}. Its eigenvalues are non-positive, the single zero mode is $\sqrt{\mathbf B}$, and
+\begin{equation}
+\mathbf y(t)=e^{St}\mathbf y_0,
+\end{equation}
+which is imaginary-time evolution under $H=-S$ with the equilibrium distribution as ground state. Because $K$ has non-negative off-diagonal entries, $e^{St}$ is entrywise non-negative, and $\mathbf y(t)\ge0$ for all $t$.
+
+\subsection{Classical validation and truncation}
+For a harmonic 32-level ladder the master equation reproduces Landau--Teller relaxation to a relative error of $9.7\times10^{-9}$, and the spectrum of $S$ is $-m/\tau$ up to truncation (\cref{fig:validation}). Truncating the anharmonic ladder at $N$ levels gives a maximum relative error in the mean energy of $4.2\times10^{-2}$, $7.5\times10^{-4}$ and $5.8\times10^{-7}$ for $N=8$, 16 and 32 (reference $N=45$). The hardware runs use $N=8$ (three qubits), and every quantum result is compared with the exact solution of the same truncated model. The stiffness $\|S\|\tau$ is 32, 78, 181 and 276 for $N=8$, 16, 32 and 45.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_validation.pdf}
+\caption{Classical validation. (a) Mean vibrational energy from the master equation for a harmonic 32-level ladder, against the Landau--Teller law. (b) Spectrum of the symmetrized generator, $-\lambda_m\tau$, against the exact harmonic result $m$; the small departure at higher $m$ is truncation.}
+\label{fig:validation}
+\end{figure*}
+
+\section{Quantum Circuits}
+\label{sec:circuits}
+
+\subsection{Encoding and dilation}
+Three system qubits hold $\hat{\mathbf y}_0=\mathbf y_0/\|\mathbf y_0\|$ in their amplitudes. Since $A(t)=e^{St}$ is a symmetric contraction, one ancilla suffices to embed it in a unitary,
+\begin{equation}
+U=\begin{pmatrix}A&\sqrt{I-A^2}\\ \sqrt{I-A^2}&-A\end{pmatrix},
+\end{equation}
+and postselecting the ancilla on $\ket0$ leaves $A\hat{\mathbf y}_0$ \cite{Hu2020,Schlimgen2021}. The fraction of shots kept is $\|A\hat{\mathbf y}_0\|^2$, which here stays between 0.84 and 0.49 because the cold initial state overlaps strongly with the non-decaying equilibrium mode. Compiled as a generic four-qubit unitary (the \emph{dense} circuit), $U$ needs 84 to 98 two-qubit gates with all-to-all connectivity and 124 to 140 on the heavy-hex lattice \cite{Chamberland2020} of \code{ibm\_fez}.
+
+\subsection{Spectral circuit}
+Writing $S=V\Lambda V^{\mathsf T}$, $A(t)=V\,\mathrm{diag}(e^{\lambda_kt})\,V^{\mathsf T}$. The circuit (\cref{fig:circuit}) prepares $\mathbf c=V^{\mathsf T}\hat{\mathbf y}_0$, applies a uniformly controlled $R_y(\theta_k)$ to the ancilla \cite{Mottonen2004} with $\cos(\theta_k/2)=e^{\lambda_kt}$, and rotates back with $V$ \cite{Shende2006}. Only the rotation angles depend on $t$. The circuit needs 31 two-qubit gates all-to-all and 46 on \code{ibm\_fez} at every time point, with depth 180 to 187.
+
+\begin{figure}[t]
+\centering
+\resizebox{0.8\columnwidth}{!}{%
+\begin{quantikz}[row sep=0.25cm, column sep=0.35cm]
+\lstick{$q_0$} & \gate[3]{\mathrm{Prep}(\mathbf c)} & \gate[4]{\mathrm{UC}R_y(\boldsymbol\theta(t))} & \gate[3]{W} & \meter{} \\
+\lstick{$q_1$} & & & & \meter{} \\
+\lstick{$q_2$} & & & & \meter{} \\
+\lstick{$a$}   & & & \qw & \meter{}
+\end{quantikz}}
+\caption{Spectral circuit. $\mathrm{Prep}(\mathbf c)$ prepares the initial state in the eigenbasis of $S$; the uniformly controlled rotation writes $e^{\lambda_kt}$ onto the ancilla amplitude of each eigenmode; $W=V$ recovers the level basis (population method), and $W=H_{\mathbf w}V$ maps the energy weight vector to $\ket{000}$ (overlap method).}
+\label{fig:circuit}
+\end{figure}
+
+\subsection{Two ways to read the answer}
+\emph{Population method.} All qubits are measured, ancilla-0 outcomes with probabilities $p_v$ are kept, and the populations are recovered as $x_v\propto\sqrt{B_v}\sqrt{p_v}$, using $\mathbf y\ge0$.
+
+\emph{Overlap method.} The mean energy is linear in the amplitudes:
+\begin{equation}
+\langle E\rangle(t)=E_{\max}-\|\mathbf w\|\,\frac{\braket{\hat{\mathbf w}|\boldsymbol\phi(t)}}{\braket{\mathbf b|\boldsymbol\phi(t)}},
+\label{eq:overlap}
+\end{equation}
+with $w_v=(E_{\max}-E_v)\sqrt{B_v}$, $b_v=\sqrt{B_v}$, $\boldsymbol\phi(t)=A(t)\hat{\mathbf y}_0$, and $\sum_vx_v=1$ supplying the denominator. Shifting by $E_{\max}$ makes $\mathbf w\ge0$, so every overlap is non-negative. A Householder reflection $H_{\mathbf w}$ with $H_{\mathbf w}\hat{\mathbf w}=\ket{000}$ turns the overlap into a probability, $P(a=0,\,q=000)=\braket{\hat{\mathbf w}|\boldsymbol\phi}^2$. Setting $W=H_{\mathbf w}V$ merges the reflection into the final rotation, so the overlap circuit keeps 46 two-qubit gates. The equilibrium overlap $\braket{\mathbf b|\boldsymbol\phi(t)}=\braket{\mathbf b|\hat{\mathbf y}_0}$ is the same at every $t$ ($P_B=0.4870$) and is known in closed form.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_population.pdf}
+\caption{Population method on \code{ibm\_fez} (eight-point sweep). (a) Mean vibrational energy; (b) population of levels $v\ge4$. Error bars are 95\,\% bootstrap intervals. The dashed curve is the depolarizing model with the noise fraction measured on this sweep's reference circuit, $e=0.22$.}
+\label{fig:population}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_pca.pdf}
+\caption{Error structure of 32 hardware circuits. (a) Explained variance of the principal components. (b) Loadings of the first two components and the depolarizing direction. (c) Cosine between each circuit's error and the depolarizing direction.}
+\label{fig:pca}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{Total variation distance between hardware and exact populations after readout correction. Rows marked corrected apply the depolarizing correction calibrated on the independent $t=10\tau$ reference ($e=0.203$ for spectral run 2 on \code{ibm\_fez}; 0.407 dense and 0.174 spectral for the paired \code{ibm\_kingston} runs, both on qubits 122, 124, 123 and 136).}
+\label{tab:tvd}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Run & 2q gates & $0.1\tau$ & $0.3\tau$ & $1\tau$ & $3\tau$ \\
+\midrule
+Dense, fez run 1 & 124--140 & 0.365 & 0.246 & 0.157 & 0.110 \\
+Dense, fez run 2 & 124--140 & 0.328 & 0.228 & 0.131 & 0.096 \\
+Spectral, fez run 1 & 46 & 0.222 & 0.151 & 0.086 & 0.050 \\
+Spectral, fez run 2 & 46 & 0.212 & 0.146 & 0.085 & 0.042 \\
+Spectral, fez run 2, corrected & 46 & 0.130 & 0.060 & 0.024 & 0.019 \\
+\midrule
+Dense, kingston paired & 129--141 & 0.295 & 0.228 & 0.136 & 0.077 \\
+Spectral, kingston paired & 46 & 0.211 & 0.143 & 0.075 & 0.043 \\
+Dense, paired, corrected & 129--141 & 0.082 & 0.041 & 0.043 & 0.049 \\
+Spectral, paired, corrected & 46 & 0.096 & 0.035 & 0.024 & 0.022 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Hardware and Error Mitigation}
+\label{sec:hardware}
+
+The development runs used \code{ibm\_fez}, a 156-qubit Heron r2 processor, and the repeats and paired runs in \cref{sec:repeats,sec:paired} also used \code{ibm\_kingston}, a second Heron r2 processor; all ran through the Qiskit Runtime sampler \cite{Qiskit2024} in batch mode, with 8192 shots per circuit, dynamical decoupling \cite{Viola1999}, and gate and measurement twirling \cite{WallmanEmerson2016}. Each run pins all circuits to the same four physical qubits and includes 16 readout-calibration circuits (2048 shots each). Readout is corrected with the full $16\times16$ confusion matrix by non-negative least squares; mean assignment fidelity was 0.95 to 0.97. In total the project used \SI{759}{\second} of quantum processor time (job identifiers are listed in the repository, \code{JOBS.md}).
+
+Gate noise is modelled as global depolarizing mixing, $\mathbf q=(1-e)\mathbf p+e/16$ \cite{Vovrosh2021,Urbanek2021}. The fraction $e$ is measured on a \emph{reference circuit} with the same gate structure and an answer known without solving the dynamics, then removed, $\mathbf p=(\mathbf q-e/16)/(1-e)$. For the population method the reference is the spectral circuit at $t=10\tau$, whose ideal output is the Boltzmann equilibrium. Bootstrap intervals \cite{EfronTibshirani1993} resample the counts of every circuit, including references and calibration, and rerun the whole pipeline (1000 resamples).
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_overlap.pdf}
+\caption{Mean vibrational energy on \code{ibm\_fez} for the three readout strategies. Top: hardware against the exact solution (solid curve); the dotted line is equilibrium. Bottom: hardware minus exact; a point agrees with the exact solution when its 95\,\% bootstrap interval crosses zero. (a) Population method with gate-noise correction; (b) overlap method calibrated per time point by the equilibrium-overlap circuit; (c) overlap method calibrated by the energy circuit at $t=10\tau$. Each panel gives the fixed-end relaxation time with its 95\,\% interval and the number of points whose interval contains the exact value.}
+\label{fig:overlap}
+\end{figure*}
+
+\begin{table*}[!t]
+\centering
+\caption{Mean vibrational energy on \code{ibm\_fez} from the overlap method with the energy-circuit reference (first run, $e=0.268$, 95\,\% interval 0.252 to 0.281), with 95\,\% bootstrap intervals from shot noise, and from the population method with gate-noise correction.}
+\label{tab:overlap}
+\small
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+$t/\tau$ & 0.05 & 0.1 & 0.2 & 0.3 & 0.5 & 1 & 2 & 5 \\
+\midrule
+Exact (\si{\kelvin}) & 170 & 331 & 631 & 903 & 1372 & 2205 & 3003 & 3412 \\
+Hardware (\si{\kelvin}) & 111 & 501 & 438 & 1001 & 1454 & 2026 & 3106 & 3544 \\
+95\,\% interval, low & $-232$ & 166 & 102 & 685 & 1113 & 1709 & 2775 & 3203 \\
+95\,\% interval, high & 445 & 818 & 778 & 1355 & 1773 & 2346 & 3428 & 3892 \\
+Population method & 1692 & 1714 & 1788 & 1593 & 1831 & 2188 & 2844 & 3302 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Population method and the noise floor}
+\label{sec:population}
+On \code{ibm\_fez} the spectral circuit reduces the total variation distance (TVD) of the dense circuit by 35 to 56\,\% at every time point (\cref{tab:tvd}), but those runs used different qubits. In a paired repeat on \code{ibm\_kingston}, with both circuits on the same four qubits, the reduction is 28 to 45\,\%, and the noise fraction falls from 0.407 for the dense circuit to 0.174 for the spectral one. After gate-noise correction the two TVDs are similar at $0.1\tau$ and $0.3\tau$, and the spectral TVD is about half the dense one at $\tau$ and $3\tau$: the correction removes most of the extra depolarizing noise of the deeper circuit, and the benefit of fewer gates shows mainly at late times. With the gate-noise correction, the TVD of spectral run 2 on \code{ibm\_fez} falls to 0.13, 0.06, 0.024 and 0.019 at $t/\tau=0.1$, 0.3, 1 and 3.
+
+
+
+A low TVD does not guarantee a correct mean energy. An eight-point sweep from $0.05\tau$ to $5\tau$ (\cref{fig:population}) shows that the corrected mean energy agrees with the exact value within its 95\,\% interval for $t\ge\tau$, but stays near \SIrange{1590}{1830}{\kelvin} for $t\le0.5\tau$ while the exact value rises from 170 to \SI{1372}{\kelvin}. The tail population of levels $v\ge4$ is flat near 0.08 at every time before gate-noise correction, with narrow intervals.
+
+The cause is the population map. If the measured distribution is uniform, $x_v\propto\sqrt{B_v}\propto e^{-E_v/2k_BT}$: a Boltzmann distribution at $2T=\SI{10000}{\kelvin}$, with $\langle E\rangle=\SI{6452}{\kelvin}$ and tail population 0.21. Every shot lost to noise is read back as a molecule at \SI{10000}{\kelvin}. The effect is general: for any detailed-balance master equation encoded through the symmetrization of \cref{sec:model}, populations are recovered as $x_v\propto\sqrt{\pi_v p_v}$ with $\pi$ the stationary distribution, so uniform noise is always read as $\sqrt{\pi}$, the stationary distribution at twice the temperature when $\pi$ is Boltzmann. The depolarizing model with the sweep's reference fraction, $e=0.22$, reproduces the measured tail to within about 0.01 at every time point; the ratio of true tail to noise floor is $8\times10^{-5}$ at $0.05\tau$ and first exceeds one at $2\tau$. Below that ratio no correction applied to the output can recover the signal, and a Landau--Teller fit with the true start and end fixed gives a relaxation time of only $0.43\tau$ (95\,\% interval 0.31 to 0.63).
+
+
+
+\subsection{Error structure}
+\label{sec:pca}
+To test the noise model before relying on it, the readout-corrected error vectors $\mathbf r=\mathbf x_{\mathrm{hw}}-\mathbf x_{\mathrm{exact}}$ of all 32 population-method circuits (seven runs, including the two paired runs on \code{ibm\_kingston}) are stacked and an uncentered principal-component analysis is taken (\cref{fig:pca}). The first component carries 97.7\,\% of the variance and the second 2.2\,\%. For each circuit the direction $\mathbf d_{\mathrm{dep}}$ in which a small global depolarizing step moves the recovered populations is also computed. The cosine between $\mathbf r$ and $\mathbf d_{\mathrm{dep}}$ lies between 0.948 and 0.995, and on average this one direction accounts for 97\,\% of each error. The second component acts mainly on $v=1$: hardware overestimates that level at the earliest times and underestimates it from $0.3\tau$ on. This is the part of the error the model does not describe.
+
+
+
+\subsection{Direct energy estimation}
+\label{sec:overlap}
+The overlap method measures probabilities near 0.5, against a noise floor of $e/16\approx0.017$, so the signal stays far above the floor at every time. Two calibrations of the noise fraction are compared. The \emph{per-time calibration} measures, at each time point, the equilibrium-overlap circuit, whose ideal answer $P_B$ is the same at every $t$. The \emph{energy-circuit reference} measures the energy circuit itself at $t=10\tau$. That circuit has the same final rotation and gate structure as the energy circuits, and its ideal answer, $\braket{\hat{\mathbf w}|\hat{\mathbf b}}^2\braket{\hat{\mathbf b}|\hat{\mathbf y}_0}^2=0.460903$, follows from the Boltzmann distribution alone; it differs from the exact value at $10\tau$ by $4\times10^{-6}$. Copies of this circuit give one noise fraction for all time points.
+
+The energy-circuit reference was adopted after a first run with the per-time calibration, on qubits 28 to 38 of \code{ibm\_fez}, had been compared with the exact answers. That run recovered 6 of 8 points within shot noise and a relaxation time of $0.77\tau$ (0.61 to 0.96), and its energy circuits, judged against the exact answers, carried on average 0.022 more noise than their equilibrium-overlap circuits (scatter 0.028). Because the choice was made after seeing the data, the first run with the reference is treated as a best case, and \cref{sec:repeats,sec:paired} report runs whose protocol was fixed in advance.
+
+\emph{First run with the reference.} On qubits 136, 142, 143 and 144 of \code{ibm\_fez}, the region with the lowest noise in earlier runs, four reference copies give $e=0.268$ (0.252 to 0.281). The exact mean energy lies inside the 95\,\% interval at all eight time points (\cref{tab:overlap,fig:overlap}), with a mean absolute error of \SI{127}{\kelvin}. A Landau--Teller fit with the true start and end fixed gives $0.98\tau$ (0.77 to 1.24) against $0.974\tau$ from the exact data; a fit with free start and end gives $1.09\tau$ (0.84 to 1.40). \Cref{tab:tau} compares the three readout strategies on \code{ibm\_fez}. These comparisons ran on different qubits, so part of each difference may come from the qubits; \cref{sec:paired} repeats them on fixed qubits.
+
+\emph{Circuit-to-circuit variation of the noise fraction.} One calibrated fraction can correct every time point only if gate noise is the same in every circuit of a run. Four runs measured the eight equilibrium-overlap circuits, which share the gate structure and the known answer, so each gives an independent estimate of $e$. In every run the estimates scatter by more than shot noise: $\chi^2$ for 7 degrees of freedom is 16.3 to 29.0 ($p=0.02$ to $1.5\times10^{-4}$), and the scatter beyond shot noise is 0.016 to 0.024. Pooled over the four runs, gate noise varies between circuits by $\sigma_e=0.020$ at a fixed gate count. This value is used as a systematic uncertainty for every run in this paper. Carried through the overlap estimator it adds 190 to \SI{350}{\kelvin} (one standard deviation) to each corrected mean energy at $N=8$, comparable to or larger than the statistical standard deviation; for the first run the combined 95\,\% half-width is about \SI{580}{\kelvin}, 1.8 times the statistical one. ``Total'' agreement in \cref{tab:repeat} adds the two in quadrature. As a cross-check, the energy circuits themselves, with noise fractions inferred from the exact answers, scatter beyond shot noise by 0 to 0.025 across seven runs, 0.015 pooled, significantly ($p<0.01$) in four of them; the first reference run shows no excess scatter ($p=0.49$), which is consistent with its agreement at all eight points. The value $\sigma_e=0.020$ from the equilibrium-overlap circuits is therefore slightly conservative for the energy circuits.
+
+Two further checks bound where the variation comes from. The equilibrium-overlap circuits show a weak rise of $e$ with $\ln t$, $0.010\pm0.002$ pooled over the four runs, which the energy circuits do not share: their fractions, inferred from the exact answers, show slopes of either sign, none significant. Identical reference copies placed through a job show no drift with position ($0.003\pm0.002$ and $0.001\pm0.002$ per position for eight copies in each of the two runs that spread them, within jobs of \SI{56}{\second} of quantum processor time). The trend is therefore a property of the equilibrium-overlap circuit, not of time within a job, which favours the energy circuit as the reference. The circuit-to-circuit spread likewise points to a dependence of the noise on the circuit, through angle-dependent coherent errors, layout or crosstalk, rather than to drift. Drift on IBM processors is documented for individual qubits and gates over minutes to hours \cite{Hirasaki2023}, but a spread of the effective depolarizing fraction across circuits of identical structure has not, to the author's knowledge, been reported; $\sigma_e$ is therefore a measured floor on the accuracy of any single-parameter correction on these processors.
+
+\emph{What the agreement count can show.} The eight points of a run share one noise fraction, so their errors are correlated, and a count of points inside the intervals overstates the evidence. For the first run, Landau--Teller curves of the same model with deliberately wrong relaxation times were tested against the total uncertainty: curves from $0.8\tau$ to $1.4\tau$ lie within the intervals at all eight points, $0.6\tau$, $0.7\tau$ and $1.6\tau$ miss one point, and $0.5\tau$ and $2\tau$ miss three. The count therefore resolves the relaxation time only to about $-20$ to $+40\,\%$. The fitted relaxation time with its bootstrap interval is the quantity reported below, and agreement counts are secondary.
+
+\begin{table}[t]
+\centering
+\caption{Readout strategies on \code{ibm\_fez}, development runs on different qubits (see text). Relaxation times from Landau--Teller fits with the true start and end fixed, with 95\,\% bootstrap intervals; the last column counts points whose shot-noise interval contains the exact value.}
+\label{tab:tau}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Method on \code{ibm\_fez} & Relaxation time ($\tau$) & Inside \\
+\midrule
+Population, gate-noise corrected & 0.43 (0.31--0.63) & 3/8 \\
+Overlap, per-time calibration & 0.77 (0.61--0.96) & 6/8 \\
+Overlap, energy-circuit reference & 0.98 (0.77--1.24) & 8/8 \\
+\midrule
+Exact & 0.974 & \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Repeats with the protocol fixed in advance}
+\label{sec:repeats}
+Two repeats were run with everything fixed beforehand: the same circuits, shots, reference and analysis code, and qubits chosen by the transpiler rather than by hand, once on \code{ibm\_kingston} and once on \code{ibm\_fez} away from qubits 136 to 144 (\cref{tab:repeat}). The method transfers to a second processor without change, and the free-fit interval contains the exact relaxation time in both repeats. The agreement within shot noise does not repeat: both repeats miss two points at or before $0.5\tau$, and the fits with fixed ends give $0.81\tau$ (0.65 to 1.01) and $0.65\tau$ (0.48 to 0.88). The first run was therefore a favourable case. The repeat on the noisiest qubits ($e=0.425$) has the largest error, but the repeat on the quietest qubits ($e=0.178$) also misses two points, so a low noise fraction alone does not guarantee agreement.
+
+\begin{table*}[!t]
+\centering
+\caption{Overlap method on hardware. Relaxation times from Landau--Teller fits with the true start and end fixed and with both free, with 95\,\% bootstrap intervals; the exact values are $0.974\tau$ for $N=8$ and $1.04\tau$ for $N=16$. ``Paired'' runs measure both calibrations in one batch with four reference copies at the end; ``spread'' runs place eight copies through the batch, as does the ZNE run of \cref{sec:zne}. The last two columns count the eight time points whose 95\,\% interval contains the exact value, with shot noise only and with the circuit-to-circuit systematic ($\sigma_e=0.020$) added. The relaxation-time intervals reflect shot noise only; the systematic enters only the last column.}
+\label{tab:repeat}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+Run & Qubits & $e$ & $\tau$, fixed ends & $\tau$, free & Mean error (\si{\kelvin}) & \multicolumn{2}{c}{Inside} \\
+ & & & & & & shot & total \\
+\midrule
+\multicolumn{8}{@{}l}{\emph{Energy-circuit reference, $N=8$, 46 two-qubit gates}} \\
+\code{ibm\_fez}, first run & 136, 142, 143, 144 & 0.268 & 0.98 (0.77--1.24) & 1.09 (0.84--1.40) & 127 & 8/8 & 8/8 \\
+\code{ibm\_kingston}, repeat & 68, 57, 67, 66 & 0.178 & 0.81 (0.65--1.01) & 0.85 (0.71--1.05) & 232 & 6/8 & 8/8 \\
+\code{ibm\_fez}, repeat & 22, 24, 23, 16 & 0.425 & 0.65 (0.48--0.88) & 0.77 (0.47--1.19) & 349 & 6/8 & 7/8 \\
+\code{ibm\_kingston}, paired & 122, 124, 123, 136 & 0.175 & 0.69 (0.56--0.88) & 0.72 (0.58--0.93) & 275 & 5/8 & 7/8 \\
+\code{ibm\_kingston}, spread & 122, 124, 123, 136 & 0.161 & 1.00 (0.83--1.21) & 0.93 (0.68--1.25) & 134 & 7/8 & 8/8 \\
+\code{ibm\_fez}, spread & 136, 142, 143, 144 & 0.235 & 1.09 (0.91--1.31) & 0.74 (0.59--0.91) & 314 & 4/8 & 7/8 \\
+\code{ibm\_kingston}, ZNE run & 122, 124, 123, 136 & 0.131 & 0.80 (0.68--0.93) & 0.86 (0.68--1.08) & 167 & 7/8 & 7/8 \\
+\midrule
+\multicolumn{8}{@{}l}{\emph{Per-time calibration on the same shots, $N=8$}} \\
+\code{ibm\_kingston}, paired & 122, 124, 123, 136 & 0.15--0.22 & 1.01 (0.82--1.23) & 0.94 (0.69--1.37) & 329 & 5/8 & 8/8 \\
+\code{ibm\_kingston}, spread & 122, 124, 123, 136 & 0.15--0.22 & 1.16 (0.96--1.46) & 0.63 (0.41--0.96) & 281 & 7/8 & 7/8 \\
+\code{ibm\_fez}, spread & 136, 142, 143, 144 & 0.18--0.27 & 1.07 (0.86--1.35) & 0.90 (0.54--1.54) & 282 & 6/8 & 8/8 \\
+\midrule
+\multicolumn{8}{@{}l}{\emph{Energy-circuit reference, $N=16$, 174 two-qubit gates}} \\
+\code{ibm\_kingston} & 122, 124, 123, 136, 143 & 0.570 & 1.05 (0.80--1.39) & 0.79 (0.61--1.05) & 693 & 3/8 & 8/8 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Paired comparisons on the same qubits}
+\label{sec:paired}
+To separate the methods from the qubits, three runs were made on \code{ibm\_kingston} qubits 122, 124, 123 and 136, chosen by the transpiler and submitted within eight minutes: the dense and the spectral population circuits, and a paired overlap stage that measures in one batch the eight energy circuits, the eight equilibrium-overlap circuits of the per-time calibration and four copies of the energy-circuit reference. Both calibrations therefore correct the same energy-circuit shots. Two further paired runs placed eight reference copies in the batch, one after each time point, so that the reference samples the noise over the whole job; one used the same \code{ibm\_kingston} qubits and one the qubits of the first \code{ibm\_fez} run (\cref{tab:repeat,fig:paired}).
+
+\emph{Four copies at the end.} The two calibrations agree with the exact energies equally often within shot noise, 5 of 8 points each. The reference gives the lower mean error, \SI{275}{\kelvin} against \SI{329}{\kelvin}, and narrower intervals. Its relaxation time, however, is $0.69\tau$ (0.56 to 0.88) with fixed ends, excluding the exact value, while the per-time calibration gives $1.01\tau$ (0.82 to 1.23). Inferred from the exact answers, the energy circuits carry an average noise fraction of 0.195, within 0.001 of their own equilibrium-overlap circuits, so the offset of 0.022 seen in the first per-time run is not a property of the final rotation. The four reference copies give 0.175 (0.160 to 0.193), below the energy circuits, so the reference under-corrects every point by a similar amount. This common offset raises the whole curve, most at early times, and shortens the fitted relaxation time; the per-time calibration has larger but independent errors, which average out in the fit.
+
+\emph{Eight copies spread.} On the same \code{ibm\_kingston} qubits the reference fraction, 0.161 (0.148 to 0.174), matches the energy circuits, 0.158, and the common offset disappears: 7 of 8 points lie within shot noise, the mean error falls to \SI{134}{\kelvin}, and the relaxation time is $1.00\tau$ (0.83 to 1.21) with fixed ends. On \code{ibm\_fez} qubits 136 to 144 the reference over-corrects instead, 0.235 (0.223 to 0.247) against 0.220 for the energy circuits. The three earliest energies fall below zero, 4 of 8 points lie within shot noise, and the fixed-end fit gives $1.09\tau$ (0.91 to 1.31) while the free fit gives $0.74\tau$ (0.59 to 0.91).
+
+\emph{What the paired runs show.} The mismatch between the reference and the energy circuits was $-0.020$, $+0.003$ and $+0.015$ in the three runs, and $-0.013$ in the later ZNE run on the same \code{ibm\_kingston} qubits (\cref{sec:zne}). Spreading the copies removes drift within a job from the reference, but not this mismatch, which is of the size of the circuit-to-circuit variation and sets the error of the reference relaxation time. Across the three runs the per-time calibration contains the exact relaxation time in all three fixed-end fits and in two of three free fits, the reference in two and one; the reference gives the smaller mean error in two of three runs. Neither calibration is uniformly better, and agreement between the two is a practical check on a given run.
+
+\emph{All runs together.} Over the seven runs with the energy-circuit reference at $N=8$, including the ZNE run of \cref{sec:zne}, the fixed-end relaxation time ranges from $0.65\tau$ to $1.09\tau$, with mean $0.86\tau$ and standard deviation $0.17\tau$; the free fits give $0.85\pm0.13\,\tau$. The six runs whose protocol was fixed in advance, excluding the first run, give $0.84\pm0.17\,\tau$ with fixed ends and $0.81\pm0.08\,\tau$ with free ends. The four runs with the per-time calibration give $1.00\pm0.17\,\tau$ with fixed ends. The reference runs therefore lie on average 12 to 17\,\% below the exact value. With fixed ends this bias is 1.8 standard errors and not significant; with free ends it is 2.5 standard errors over all seven runs and 4.9 over the six fixed in advance, so the free fits underestimate the relaxation time systematically. Present hardware recovers the relaxation time to about 20\,\% in a single run, with a bias of the same order.
+
+\emph{Population method on fixed qubits.} The same qubits give a paired view of the dense and spectral population circuits. The spectral circuit lowers the noise fraction from 0.407 to 0.174 (\cref{sec:population}). With gate-noise correction and fixed ends, the four-point fits give $1.35\tau$ (0.87 to 1.71) for the dense circuit and $0.90\tau$ (0.60 to 1.12) for the spectral one, but these fits are carried by the late points: the corrected spectral mean energy at $0.1\tau$ and $0.3\tau$ is \SI{1213}{\kelvin} and \SI{1279}{\kelvin} against 331 and \SI{903}{\kelvin} exact. The early-time floor of \cref{sec:population} is still present.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_paired.pdf}
+\caption{Both calibrations applied to the same energy-circuit shots. (a) \code{ibm\_kingston}, qubits 122, 124, 123 and 136, four reference copies at the end of the batch; (b) the same qubits with eight reference copies spread through the batch; (c) \code{ibm\_fez}, qubits 136, 142, 143 and 144, eight copies spread. Top: corrected mean energy with 95\,\% shot-noise intervals and the exact curve, with the fixed-end relaxation time and mean absolute error of each calibration. Bottom: hardware minus exact.}
+\label{fig:paired}
+\end{figure*}
+
+\subsection{Comparison with zero-noise extrapolation}
+\label{sec:zne}
+Zero-noise extrapolation (ZNE) \cite{Temme2017} is the standard alternative to a calibration with a known answer. It was first compared on a simulator with the FakeFez noise model on qubits 136, 142, 143 and 144, using the same energy circuits, 8192 shots and readout correction. The circuits were folded globally, $U(U^\dagger U)^k$, to noise scales 1, 3 and 5, which raises the two-qubit gate count from 46 to 138 and 230. Over five simulator seeds, the energy-circuit reference gives a mean absolute error of $87\pm23$\,\si{\kelvin} and a fixed-end relaxation time of $0.94\pm0.04\,\tau$. Richardson extrapolation from scales 1, 3 and 5 gives $196\pm54$\,\si{\kelvin} and $0.87\pm0.11\,\tau$, and linear extrapolation from scales 1 and 3 gives $362\pm95$\,\si{\kelvin} and $0.66\pm0.07\,\tau$; readout correction alone leaves an error of \SI{1550}{\kelvin}. The simulator noise is largely incoherent, which suits both methods, so the comparison favours neither on noise type. \emph{Hardware.} The comparison was then repeated on \code{ibm\_kingston} qubits 122, 124, 123 and 136, the qubits of the paired runs, with the protocol fixed in advance. One job held, for each time point, the energy circuit at noise scales 1, 3 and 5 followed by one copy of the energy-circuit reference, with gate and measurement twirling and dynamical decoupling as in all other runs; all four estimators use the same scale-1 shots (\cref{tab:zne}). The reference ($e=0.131$, 0.118 to 0.145) gives a mean absolute error of \SI{167}{\kelvin}, 7 of 8 points within shot noise, and $0.80\tau$ (0.68 to 0.93) with fixed ends and $0.86\tau$ (0.68 to 1.08) with free ends. Richardson extrapolation gives \SI{310}{\kelvin} and also 7 of 8 points, but only because its intervals are about twice as wide (mean half-width \SI{488}{\kelvin} against \SI{263}{\kelvin}); its fixed-end relaxation time, $0.80\tau$ (0.63 to 1.01), matches the reference, while its free fit, $0.64\tau$ (0.46 to 0.91), excludes the exact value. Linear extrapolation gives \SI{313}{\kelvin}, 4 of 8 points and $0.64\tau$ (0.53 to 0.78). On hardware, as on the simulator, the reference is the more accurate correction for individual energies at a third to a fifth of the gates, and the two agree on the fixed-end relaxation time. The production methods on IBM processors amplify the noise through a learned Pauli--Lindblad model rather than by folding \cite{Kim2023}; a recent method of this class reached a relative bias of about 0.6\,\% for a 120-gate circuit on a Heron processor \cite{Aharonov2025}, and was not tested here.
+
+\begin{table}[t]
+\centering
+\caption{Zero-noise extrapolation and the energy-circuit reference on the same hardware shots (\code{ibm\_kingston}, qubits 122, 124, 123 and 136). Relaxation times from Landau--Teller fits with 95\,\% bootstrap intervals (shot noise only); the exact value is $0.974\tau$. ``Inside'' counts points whose shot-noise interval contains the exact value.}
+\label{tab:zne}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Estimator & Mean error (\si{\kelvin}) & $\tau$, fixed ends & $\tau$, free & Inside \\
+\midrule
+Readout only & 1401 & 0.16 (0.13--0.20) & 0.86 (0.68--1.08) & 0/8 \\
+Energy-circuit reference & 167 & 0.80 (0.68--0.93) & 0.86 (0.68--1.08) & 7/8 \\
+ZNE, linear (scales 1, 3) & 313 & 0.64 (0.53--0.78) & 0.75 (0.56--1.03) & 4/8 \\
+ZNE, Richardson (1, 3, 5) & 310 & 0.80 (0.63--1.01) & 0.64 (0.46--0.91) & 7/8 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Comparison with classical models}
+\label{sec:classical}
+The classical model that a flow solver would use here is Landau--Teller relaxation with the Millikan--White time. It is compared with the hardware on accuracy and on cost, with the exact solution of the same 8-level model as the reference for both.
+
+\emph{Accuracy.} Landau--Teller with $\tau$ from Millikan--White gives a relaxation time of $1.00\tau$ against $0.974\tau$ for the exact anharmonic model, 2.7\,\% too slow, and reproduces the eight exact mean energies with a mean absolute error of \SI{16}{\kelvin} (largest \SI{37}{\kelvin}, 1.1\,\% of the equilibrium energy). The hardware gives $0.86\pm0.17\,\tau$ over seven runs and mean errors of 127 to \SI{349}{\kelvin}. At this size the classical model is more accurate by about an order of magnitude, both in the relaxation time and in the individual energies. Against the complete 45-level ladder, whose relaxation time is $1.045\tau$, the 8-level model is itself 6.8\,\% too fast, while Landau--Teller is 4.3\,\% too slow and reproduces the mean energies with a mean absolute error of \SI{29}{\kelvin}; the bias of the hardware, about 11\,\% against its 8-level target, is therefore comparable to the truncation error of the model it runs. Its accuracy rests on the assumptions of the present model, single-quantum transitions from a Boltzmann start, under which Landau--Teller is exact for a harmonic ladder \cite{MontrollShuler1957}; the deviations of 2.7\,\% and 4.3\,\% come from anharmonicity and truncation. At \SI{5000}{\kelvin} the benchmark therefore lies inside the range where Landau--Teller is expected to hold, and Park's high-temperature correction to $\tau$ is about $10^{-4}$ of $\tau$ \cite{Park1993}; \cref{sec:air} lists regimes where it is not.
+
+\emph{Cost.} On one CPU core the exact solution at all eight time points takes about \SI{60}{\micro\second}, including the eigendecomposition of $S$, and the Landau--Teller formula about \SI{3}{\micro\second}. Diagonalizing $S$ takes under \SI{0.2}{\milli\second} even for all 45 bound levels. One hardware run used 29 to \SI{68}{\second} of quantum processor time, before queueing and compilation, and the spectral circuit itself requires the classical diagonalization. The hardware therefore offers no cost advantage for the ladder of one species at any size. The scaling argument of \cref{sec:advantage}, which rests on the spatial dimension, is not tested here.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{What the result shows}
+Three findings carry over beyond this problem. First, reconstructing a distribution from measured probabilities can turn hardware noise into an apparent physical state, here gas at twice the bath temperature, which no correction applied to the output can remove once the signal falls below it. Second, measuring the physical observable directly as an overlap keeps the signal near 0.5 and leaves only an additive floor, which a circuit of the same structure with a closed-form answer removes. Third, the accuracy of that correction is set by how much gate noise varies between circuits of the same structure, about 0.02 in the noise fraction on these processors, not by shot noise; the relaxation time, which averages over all time points, is the robust output, recovered to about 20\,\% per run, while individual energies are uncertain by several hundred kelvin. None of this improves on the classical model at this size (\cref{sec:classical}): Landau--Teller is an order of magnitude more accurate and five to seven orders of magnitude cheaper, and the result is a measured error budget for reading observables from noisy hardware.
+
+\subsection{Limitations}
+\label{sec:limits}
+The spectral circuit uses a classical diagonalization of $S$, which costs $O(N^3)$ and already gives the classical answer; it is exact fast-forwarding for small ladders and a hardware benchmark, not a scalable algorithm. A single diatomic has at most about 47 bound levels, which is classically trivial. The rates use single-quantum SSH scaling with Millikan--White and $\delta=0$, a placeholder for state-specific rates. Truncation to $N=8$ changes the mean energy by up to 4.2\,\% relative to $N=45$; every hardware result is compared with the exact solution of the same truncated model, so truncation does not enter the hardware error of about 20\,\% in the relaxation time, but it does limit the physical fidelity of the $N=8$ model. The statistical intervals on the mean energy are about $\pm\SI{330}{\kelvin}$ at 8192 shots because $\|\mathbf w\|=\SI{19705}{\kelvin}$ amplifies shot noise. Level populations and tails are not recovered at early times. The paired runs cover two sets of qubits on two processors, three runs in all, too few to rank the two calibrations in general, and the circuit-to-circuit systematic is pooled from four runs on the same two processors. The hardware comparison with ZNE is a single run on one set of qubits with global folding; noise amplification through learned Pauli--Lindblad models was not tested.
+
+\subsection{Larger ladders on present hardware}
+\label{sec:larger}
+The same protocol at $N=16$ needs five qubits, and the spectral overlap circuit grows to 174 two-qubit gates at every time point, against 46 at $N=8$. On \code{ibm\_kingston} with 32768 shots per circuit (\cref{tab:repeat}), the noise fraction is 0.570, above the 0.48 predicted with the FakeFez noise model, and $\|\mathbf w\|$ grows to \SI{42657}{\kelvin}. Individual energies are no longer usable: 3 of 8 points lie within their statistical intervals and the mean error is \SI{693}{\kelvin}. The relaxation time survives because a fit over all eight points averages the scatter: $0.79\tau$ (0.61 to 1.05) from a free fit against $1.04\tau$ exact, and $1.05\tau$ (0.80 to 1.39) with the exact start and end fixed. Going from 8 to 16 levels quadruples the gate count and roughly doubles the noise fraction, and the protocol degrades from recovering the energy curve to recovering only its timescale.
+
+\subsection{Where an advantage could come from}
+\label{sec:advantage}
+A single species offers none. Even with every bound level, \Nt{} has about 47 states, and the full state-to-state system for air has a few hundred; such systems are integrated classically in seconds. The cost that limits state-to-state modelling in practice comes from coupling the kinetics to the flow. The populations are needed in every cell of a spatial grid, so the state vector has (levels $\times$ species $\times$ cells) components, routinely $10^6$ to $10^9$, and in an implicit solver the kinetics and transport form one large sparse linear system. A quantum linear solver or Hamiltonian-simulation method stores such a vector in a number of qubits logarithmic in its size, so the dimension that could make quantum methods worthwhile is the spatial one, not the level ladder. Any advantage there depends on three conditions that this work does not test: a block-encoding of the coupled kinetics-transport operator whose cost does not grow with the grid size, efficient preparation of the initial field, and outputs that are a few aggregate observables, such as a wall heat flux or a mean vibrational energy, rather than the full field. The overlap readout developed here addresses the third condition. The classical baseline is also not brute-force state-to-state CFD. A state-to-state jet simulation with a ten-level vibrational model already required $5.8\times10^8$ cells and \num{10000} cores for \SI{16}{\hour} \cite{Fievet2019}, but practice replaces such models with coarse-grained bins or multi-temperature models, which cost only 3.5 to 6.75\,\% more than a single vibrational temperature \cite{ChinnappanKim2026}. A quantum approach would have to beat these reduced models, and the linear V-T regime of a dilute bath, the case treated here, is where quantum linear solvers apply most directly.
+
+\subsection{Towards scalable algorithms}
+For large ladders, $S$ is sparse (tridiagonal for single-quantum transitions) and can be block-encoded; $e^{St}$ then follows from quantum singular value transformation \cite{Gilyen2019} or a linear combination of Hamiltonian simulations \cite{AnLiuLin2023}, at a cost that grows with $\|S\|t$. The stiffness values in \cref{sec:model} set that cost. The overlap readout transfers directly to these algorithms, and the energy-circuit reference transfers wherever a long-time answer is known in closed form.
+
+\subsection{Towards air}
+\label{sec:air}
+In air, collision partners are themselves vibrating molecules. Vibration-vibration exchange makes the master equation bilinear in the populations, and \Ot{} dissociates rapidly at these temperatures. Dissociation as an irreversible sink keeps the equation linear and adds only to the diagonal of $S$, but it removes the closed-form long-time answer on which the energy-circuit reference relies. The bilinear exchange terms require an embedding such as Carleman linearization \cite{Liu2021Carleman}, at a much larger qubit count. Landau--Teller is also known to lose accuracy for multi-quantum transitions at high temperature ($\delta\neq0$), which become significant near \SI{10000}{\kelvin} \cite{AndrienkoBoyd2017}, and for non-Boltzmann distributions: with trajectory-based \Nt{}--\Nt{} rates, relaxation from a cold start is markedly slower than Millikan--White and overpopulates the upper levels \cite{Fievet2019}. A case at \num{10000} to \SI{20000}{\kelvin} with forced-harmonic-oscillator multi-quantum rates \cite{Adamovich1998} is the natural next test. Both keep the master equation linear, the circuit size unchanged and the energy-circuit reference valid, so they are the natural regimes in which to test whether hardware can match a classical model that is no longer nearly exact. These extensions are the subject of ongoing work.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+State-to-state vibrational relaxation of \Nt{} in an \Ar{} bath maps exactly onto imaginary-time evolution and runs on IBM hardware with 46 two-qubit gates. Three results hold beyond this system. Reading populations from measured probabilities turns depolarizing noise into an apparent hot gas that hides the early relaxation. Measuring the mean energy directly as an overlap, calibrated by a circuit of the same structure with a closed-form answer, recovers the relaxation time: over seven runs on two processors the free-fit value is $0.85\pm0.13\,\tau$, and the fixed-end value $0.86\pm0.17\,\tau$, against $0.974\tau$ exact, and on hardware and on a simulator the same calibration recovers individual energies more accurately than zero-noise extrapolation, which needs three to five times the gates. Landau--Teller relaxation, 2.7\,\% from exact, remains more accurate and far cheaper at this size. The accuracy is limited by gate noise that varies between circuits of identical structure by about 0.02, not by shot noise. A quantum advantage for this problem would have to come from coupling the kinetics to a spatial grid, not from the level ladder of one species.
+
+\section*{Data availability}
+All circuits, hardware counts, analysis scripts and the statistics of every run are available at \url{\repourl} (\code{run\_ibm.py}, \code{analyze\_ibm.py}, \code{analyze\_overlap.py}, \code{make\_statistics.py}, \code{zne\_sim.py}). IBM Quantum job identifiers and the quantum processor time of every hardware run are listed in \code{JOBS.md} in the same repository.
+
+\begin{acknowledgments}
+The author acknowledges the use of IBM Quantum services under the Open Plan. The views expressed are those of the author and do not reflect the official policy or position of IBM or the IBM Quantum team.
+\end{acknowledgments}
+
+\bibliography{references_journal}
+
+\end{document}

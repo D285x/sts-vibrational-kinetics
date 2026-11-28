@@ -1,0 +1,53 @@
+{
+  "stage": "main",
+  "circuit": "dense",
+  "backend": "ibm_kingston",
+  "timestamp": "20261123_154930",
+  "n_sys": 3,
+  "account": "qaero2",
+  "job_ids": [
+    "dc26186q4uuc73a4pi1g",
+    "dc26192nj2vs73dg6umg"
+  ],
+  "physical_qubits": [
+    122,
+    124,
+    123,
+    136
+  ],
+  "shots": 8192,
+  "cal_shots": 2048,
+  "t_over_tau": [
+    0.1,
+    0.3,
+    1.0,
+    3.0
+  ],
+  "reference_t_over_tau": 10.0,
+  "ref_copies": null,
+  "layout_requested": [
+    122,
+    124,
+    123,
+    136
+  ],
+  "two_qubit_gates": {
+    "sts_t0p1tau": 141,
+    "sts_t0p3tau": 129,
+    "sts_t1p0tau": 129,
+    "sts_t3p0tau": 140,
+    "sts_t10p0tau": 141
+  },
+  "depth": {
+    "sts_t0p1tau": 599,
+    "sts_t0p3tau": 515,
+    "sts_t1p0tau": 511,
+    "sts_t3p0tau": 592,
+    "sts_t10p0tau": 592
+  },
+  "mitigation": "DD XpXm, gate and measurement twirling",
+  "quantum_seconds": [
+    14,
+    12
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "stage": "test",
+  "backend": "ibm_marrakesh",
+  "timestamp": "20261121_061042",
+  "job_ids": [
+    "dc0jc7eq4uuc73a2mur0"
+  ],
+  "physical_qubits": [
+    11,
+    10,
+    12,
+    18
+  ],
+  "shots": 4096,
+  "cal_shots": 0,
+  "t_over_tau": [
+    1.0
+  ],
+  "two_qubit_gates": {
+    "sts_t1p0tau": 124
+  },
+  "depth": {
+    "sts_t1p0tau": 504
+  },
+  "mitigation": "DD XpXm, gate and measurement twirling",
+  "quantum_seconds": [
+    0
+  ]
+}

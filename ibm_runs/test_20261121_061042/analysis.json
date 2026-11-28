@@ -1,0 +1,124 @@
+{
+  "meta": {
+    "stage": "test",
+    "backend": "ibm_marrakesh",
+    "timestamp": "20261121_061042",
+    "job_ids": [
+      "dc0jc7eq4uuc73a2mur0"
+    ],
+    "physical_qubits": [
+      11,
+      10,
+      12,
+      18
+    ],
+    "shots": 4096,
+    "cal_shots": 0,
+    "t_over_tau": [
+      1.0
+    ],
+    "two_qubit_gates": {
+      "sts_t1p0tau": 124
+    },
+    "depth": {
+      "sts_t1p0tau": 504
+    },
+    "mitigation": "DD XpXm, gate and measurement twirling",
+    "quantum_seconds": [
+      0
+    ]
+  },
+  "readout_mitigated": false,
+  "gate_noise": {
+    "reference_t_over_tau": null,
+    "depolarizing_fraction": null,
+    "circular": false
+  },
+  "tail_from_level": 4,
+  "cases": {
+    "sts_t1p0tau": {
+      "t_over_tau": 1.0,
+      "populations_exact": [
+        0.6022075820995925,
+        0.23843964477900473,
+        0.0950998724128291,
+        0.03823640516995674,
+        0.01553716679887299,
+        0.006428847447465003,
+        0.00276269375812658,
+        0.00128778753415137
+      ],
+      "postselect_exact": 0.5237425860147507,
+      "E_K_exact": 2205.3490406634482,
+      "mean_v_exact": 0.6632321848351693,
+      "tail_exact": 0.026016495538615944,
+      "populations_raw": [
+        0.49602227202723886,
+        0.2274515552085993,
+        0.10648479815837526,
+        0.06176661605045694,
+        0.04690666373029271,
+        0.028584183681204803,
+        0.01880205967232331,
+        0.01398185147150871
+      ],
+      "postselect_raw": 0.488037109375,
+      "TVD_raw": 0.1171733996427595,
+      "E_K_raw": 3852.77081193335,
+      "mean_v_raw": 1.1669538913384165,
+      "tail_raw": 0.10827475855532953,
+      "E_error_K_raw": 1647.421771269902,
+      "tail_ratio_raw": 4.161773379301556,
+      "noise_floor": {
+        "e": 0.3696370757346342,
+        "tail_model": 0.10998036151160029,
+        "E_K_model": 3914.771864375738,
+        "tail_floor": 0.08396386597298434,
+        "E_floor_K": 1709.4228237122898,
+        "tail_floor_share": 0.7634441714771794,
+        "tail_signal_to_floor": 0.3098534737191215,
+        "tail_above_floor": false,
+        "e_source": "fit at this time point",
+        "compared_with_stage": "raw",
+        "tail_measured": 0.10827475855532953,
+        "E_K_measured": 3852.77081193335
+      }
+    }
+  },
+  "relaxation_time_over_tau": {},
+  "free_fit": {},
+  "uniform_noise_limit": {
+    "equivalent_temperature_K": 10000.0,
+    "E_K": 6451.81430354843,
+    "tail": 0.21451726877833482,
+    "mean_v": 1.9599664710362306
+  },
+  "bootstrap": {
+    "n": 1000,
+    "seed": 12345,
+    "depolarizing_fraction_95ci": null,
+    "stages": {
+      "raw": {
+        "relaxation_time_over_tau_95ci": null,
+        "relaxation_time_valid_fraction": null,
+        "free_fit_95ci": null,
+        "cases": {
+          "sts_t1p0tau": {
+            "TVD_95ci": [
+              0.10720735933671023,
+              0.12627728814275765
+            ],
+            "E_K_95ci": [
+              3750.297495418783,
+              3949.3641882765833
+            ],
+            "tail_95ci": [
+              0.10246399243442637,
+              0.11400196705322081
+            ]
+          }
+        }
+      }
+    }
+  }
+}

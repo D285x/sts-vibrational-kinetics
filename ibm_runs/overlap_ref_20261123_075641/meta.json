@@ -1,0 +1,66 @@
+{
+  "stage": "overlap_ref",
+  "circuit": "overlap_ref",
+  "backend": "ibm_fez",
+  "timestamp": "20261123_075641",
+  "n_sys": 3,
+  "account": "qaero2",
+  "job_ids": [
+    "dc1v3ranj2vs73dftetg",
+    "dc1v3s5hdvas73blcphg"
+  ],
+  "physical_qubits": [
+    22,
+    24,
+    23,
+    16
+  ],
+  "shots": 8192,
+  "cal_shots": 2048,
+  "t_over_tau": [
+    0.05,
+    0.1,
+    0.2,
+    0.3,
+    0.5,
+    1.0,
+    2.0,
+    5.0
+  ],
+  "reference_t_over_tau": 10.0,
+  "ref_copies": 4,
+  "layout_requested": null,
+  "two_qubit_gates": {
+    "ovE_t0p05tau": 46,
+    "ovE_t0p1tau": 46,
+    "ovE_t0p2tau": 46,
+    "ovE_t0p3tau": 46,
+    "ovE_t0p5tau": 46,
+    "ovE_t1p0tau": 46,
+    "ovE_t2p0tau": 46,
+    "ovE_t5p0tau": 46,
+    "ovR_t10p0tau_0": 46,
+    "ovR_t10p0tau_1": 46,
+    "ovR_t10p0tau_2": 46,
+    "ovR_t10p0tau_3": 46
+  },
+  "depth": {
+    "ovE_t0p05tau": 181,
+    "ovE_t0p1tau": 180,
+    "ovE_t0p2tau": 180,
+    "ovE_t0p3tau": 180,
+    "ovE_t0p5tau": 177,
+    "ovE_t1p0tau": 180,
+    "ovE_t2p0tau": 183,
+    "ovE_t5p0tau": 178,
+    "ovR_t10p0tau_0": 181,
+    "ovR_t10p0tau_1": 181,
+    "ovR_t10p0tau_2": 181,
+    "ovR_t10p0tau_3": 181
+  },
+  "mitigation": "DD XpXm, gate and measurement twirling",
+  "quantum_seconds": [
+    29,
+    0
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "stage": "main",
+  "backend": "ibm_fez",
+  "timestamp": "20261121_072125",
+  "account": "default-ibm-quantum-platform",
+  "job_ids": [
+    "dc0kd3qnj2vs73de5640",
+    "dc0kd4qnj2vs73de566g"
+  ],
+  "physical_qubits": [
+    121,
+    120,
+    116,
+    122
+  ],
+  "shots": 8192,
+  "cal_shots": 2048,
+  "t_over_tau": [
+    0.1,
+    0.3,
+    1.0,
+    3.0
+  ],
+  "two_qubit_gates": {
+    "sts_t0p1tau": 140,
+    "sts_t0p3tau": 124,
+    "sts_t1p0tau": 124,
+    "sts_t3p0tau": 139
+  },
+  "depth": {
+    "sts_t0p1tau": 595,
+    "sts_t0p3tau": 503,
+    "sts_t1p0tau": 505,
+    "sts_t3p0tau": 583
+  },
+  "mitigation": "DD XpXm, gate and measurement twirling",
+  "quantum_seconds": [
+    11,
+    12
+  ]
+}
