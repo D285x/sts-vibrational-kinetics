@@ -170,7 +170,7 @@ Spectral, paired, corrected & 46 & 0.096 & 0.035 & 0.024 & 0.022 \\
 \section{Hardware and Error Mitigation}
 \label{sec:hardware}
 
-The development runs used \code{ibm\_fez}, a 156-qubit Heron r2 processor, and the repeats and paired runs in \cref{sec:repeats,sec:paired} also used \code{ibm\_kingston}, a second Heron r2 processor; all ran through the Qiskit Runtime sampler \cite{Qiskit2024} in batch mode, with 8192 shots per circuit, dynamical decoupling \cite{Viola1999}, and gate and measurement twirling \cite{WallmanEmerson2016}. Each run pins all circuits to the same four physical qubits and includes 16 readout-calibration circuits (2048 shots each). Readout is corrected with the full $16\times16$ confusion matrix by non-negative least squares; mean assignment fidelity was 0.95 to 0.97. In total the project used \SI{759}{\second} of quantum processor time (job identifiers are listed in the repository, \code{JOBS.md}).
+The development runs used \code{ibm\_fez}, a 156-qubit Heron r2 processor, and the repeats and paired runs in \cref{sec:repeats,sec:paired} also used \code{ibm\_kingston}, a second Heron r2 processor; all ran through the Qiskit Runtime sampler \cite{Qiskit2024} in batch mode, with 8192 shots per circuit, dynamical decoupling \cite{Viola1999}, and gate and measurement twirling \cite{WallmanEmerson2016}. Each run pins all circuits to the same four physical qubits and includes 16 readout-calibration circuits (2048 shots each). Readout is corrected with the full $16\times16$ confusion matrix by non-negative least squares; mean assignment fidelity was 0.95 to 0.97. In total the project used \SI{759}{\second} of quantum processor time (job identifiers are listed in the repository, \code{JOBS.md}). The circuit-construction, simulation and analysis code was written and debugged with an AI assistant; see the AI Use Disclosure.
 
 Gate noise is modelled as global depolarizing mixing, $\mathbf q=(1-e)\mathbf p+e/16$ \cite{Vovrosh2021,Urbanek2021}. The fraction $e$ is measured on a \emph{reference circuit} with the same gate structure and an answer known without solving the dynamics, then removed, $\mathbf p=(\mathbf q-e/16)/(1-e)$. For the population method the reference is the spectral circuit at $t=10\tau$, whose ideal output is the Boltzmann equilibrium. Bootstrap intervals \cite{EfronTibshirani1993} resample the counts of every circuit, including references and calibration, and rerun the whole pipeline (1000 resamples).
 
@@ -375,8 +375,15 @@ State-to-state vibrational relaxation of \Nt{} in an \Ar{} bath maps exactly ont
 All circuits, hardware counts, analysis scripts and the statistics of every run are available at \url{\repourl} (\code{run\_ibm.py}, \code{analyze\_ibm.py}, \code{analyze\_overlap.py}, \code{make\_statistics.py}, \code{zne\_sim.py}). IBM Quantum job identifiers and the quantum processor time of every hardware run are listed in \code{JOBS.md} in the same repository.
 
 \begin{acknowledgments}
-The author acknowledges the use of IBM Quantum services under the Open Plan. The views expressed are those of the author and do not reflect the official policy or position of IBM or the IBM Quantum team. AI use: the author used Claude (Anthropic) as an assistant for writing and debugging analysis and simulation code, for checking references, and for drafting and editing the text of this paper. The author directed the research, ran the hardware experiments, reviewed all content, and is responsible for its accuracy.
+The author acknowledges the use of IBM Quantum services under the Open Plan. The views expressed are those of the author and do not reflect the official policy or position of IBM or the IBM Quantum team.
 \end{acknowledgments}
+
+\section*{Conflicts of interest}
+The author declares no conflicts of interest.
+
+\section*{AI Use Disclosure}
+The author used Claude Sonnet 5.5 (Anthropic) as an AI assistant. It wrote and debugged the circuit-construction, simulation, analysis and plotting code; helped with scientific reasoning and the interpretation of results, including the principal component analysis and the comparison with zero-noise extrapolation; helped search and synthesize the literature; and drafted and revised the text of the paper, including its claims and explanations. The author defined the research question, directed each step, ran all hardware jobs on IBM Quantum processors, and reviewed the text, figures and numbers. The numerical results were regenerated from the raw run files by the scripts released with the paper, and references were checked against Crossref and arXiv records. The author is responsible for the accuracy of all content.
+
 
 \bibliography{references_journal}
 
