@@ -39,7 +39,7 @@ POP_RUNS = ["main_20261121_061631", "main_20261121_072125", "main_spectral_20261
             "main_spectral_20261121_075015", "sweep_spectral_20261121_090637",
             "main_dense_20261123_154930", "main_spectral_20261123_155329"]
 
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.size": 9, "axes.labelsize": 9, "legend.fontsize": 7.5, "figure.dpi": 150,
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.size": 9, "axes.labelsize": 9, "legend.fontsize": 8, "figure.dpi": 150,
                      "savefig.bbox": "tight", "font.family": "serif"})
 # Black-and-white safe styles: every series differs in line style AND marker shape AND fill,
 # and the colours map to clearly different grey levels.
@@ -158,7 +158,7 @@ def fig_pca():
                label=f"PC2 ({ev[1]:.1%})")
     ax[1].plot(v, dm, color="black", ls=(0, (1, 1.5)), lw=1.2, label="depolarizing")
     ax[1].axhline(0, color="grey", lw=0.4)
-    ax[1].set_xlabel("$v$"); ax[1].set_ylabel("loading"); ax[1].legend(fontsize=6.5)
+    ax[1].set_xlabel("$v$"); ax[1].set_ylabel("loading"); ax[1].set_ylim(-1.2, 1.9); ax[1].legend(fontsize=8, loc="upper right")
     ax[1].set_title("(b)", fontsize=9)
     ax[2].hist(cos, bins=np.linspace(0.94, 1.0, 13), color="0.75", edgecolor="black", hatch="\\\\\\", lw=0.6)
     ax[2].set_xlabel(r"$\cos(\mathbf{r},\mathbf{d}_{\rm dep})$"); ax[2].set_ylabel("circuits")
@@ -251,7 +251,7 @@ def fig_paired():
             mae = float(np.mean(np.abs(E - ex)))
             lines.append(f"{lab}: $\\tau$ = {taux:.2f}\n    error {mae:.0f} K")
         a.set_title(title, fontsize=8.5)
-        a.text(0.04, 0.95, "\n".join(lines), transform=a.transAxes, va="top", fontsize=7.5, linespacing=1.15,
+        a.text(0.04, 0.95, "\n".join(lines), transform=a.transAxes, va="top", fontsize=8, linespacing=1.15,
                bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=1.5))
         b.axhline(0, color="black", lw=0.8)
         a.set_xscale("log")
