@@ -1,5 +1,5 @@
 """
-Figures for the paper (docs/paper/figures/*.pdf), regenerated from the run folders.
+Figures for the paper (paper/figures/*.pdf), regenerated from the run folders.
 
   python make_paper_figures.py
 
@@ -26,7 +26,7 @@ from analyze_ibm import (landau_teller_fit, Problem, to_vec, confusion_matrix, m
 from analyze_overlap import analyse as analyse_overlap
 
 HERE = Path(__file__).parent
-OUT = HERE / "docs" / "paper" / "figures"
+OUT = HERE / "paper" / "figures"
 OUT.mkdir(parents=True, exist_ok=True)
 RUNS = HERE / "ibm_runs"
 SWEEP = RUNS / "sweep_spectral_20261121_090637"

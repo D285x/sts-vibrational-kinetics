@@ -1,6 +1,6 @@
 # Statistics: STS Vibrational Kinetics
 
-Generated 2026-11-27T20:54:10 by `make_statistics.py`. Every hardware number is recomputed from `ibm_runs/`; recorded iterations (R1 to R6) are one-off runs that left no folder. Bootstrap: 1000 resamples, seed 12345.
+Generated 2026-12-03T20:32:56 by `make_statistics.py`. Every hardware number is recomputed from `ibm_runs/`; recorded iterations (R1 to R6) are one-off runs that left no folder. Bootstrap: 1000 resamples, seed 12345.
 
 Conditions: N2 dilute in Ar, V-T only, T = 5000 K, initial Tv = 300 K, p = 1 atm, N = 8 levels.
 
@@ -249,8 +249,8 @@ Source: run_ibm.py --stage main --fake; analyze_ibm.py
 | relaxation time / tau, exact data | 0.973 |
 | relaxation time / tau, physical fit, hardware (mean_E_K_corrected) | 1.331 |
 | free fit (exact_data): tau / start K / end K | 0.977 / -6 / 3442 |
-| free fit (raw): tau / start K / end K | 77.899 / 4050 / 25836 |
-| free fit (readout): tau / start K / end K | 60.954 / 3985 / 21637 |
+| free fit (raw): tau / start K / end K | 77.896 / 4050 / 25835 |
+| free fit (readout): tau / start K / end K | 61.004 / 3985 / 21651 |
 | free fit (corrected): tau / start K / end K | 100.000 / 1434 / 41855 |
 | depolarizing fraction 95% CI | 0.535 / 0.579 |
 | physical-fit relaxation time / tau 95% CI (corrected) | 0.735 / 1.636 |
@@ -899,10 +899,12 @@ P_B ideal 0.4870; ||w|| 19705 K; qubits [122, 124, 123, 136]; QPU seconds [56, 1
 | overlap_spread_overlap_paired_20261124_121020 | 68 |
 | overlap_spread_overlap_paired_20261124_121343 | 68 |
 | overlap_ref_N16_20261123_080334 | 135 |
-| Total | 670 s = 11.17 RU |
+| overlap_zne_20261128_021150 | 89 |
+| Total | 759 s = 12.65 RU |
 | Account not recorded | 0 s = 0.00 RU |
 | Account default-ibm-quantum-platform | 219 s = 3.65 RU |
 | Account qaero2 | 451 s = 7.52 RU |
+| Account qaero_3 | 89 s = 1.48 RU |
 
 Other ladder sizes (budget only; analyse with STS_NSYS): overlap_ref_N16_20261123_080334.
 

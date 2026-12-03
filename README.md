@@ -1,6 +1,23 @@
 # STS Vibrational Kinetics on Quantum Hardware
 
-Paper 2 of the quantum aerothermodynamics project: state-to-state (STS) vibrational relaxation of N2 solved as a linear ODE on quantum hardware, with a hardware-validated error model and mitigation.
+Code and data for:
+
+> S. P. Raj, "Reading a physical observable from noisy quantum hardware: State-to-State vibrational relaxation of N₂ by direct energy estimation," submitted to *Physical Review A* (2026).
+
+arXiv: to be added.
+
+State-to-state (STS) vibrational relaxation of N2 solved as a linear ODE on IBM quantum hardware, with a hardware-validated error model and mitigation. The paper (`paper/main_pra.tex`) holds the final results. Sections 7 to 9 below are the development log and record intermediate findings in the order they were made.
+
+## Reproducing the paper without IBM Quantum access
+
+All hardware counts and run metadata are in `ibm_runs/`; IBM job identifiers and QPU time of every run are in `JOBS.md`. The following run from these files and need only `numpy`, `scipy`, `matplotlib`, `qiskit` and `qiskit-aer`:
+
+```bash
+python make_paper_figures.py                                    # paper/figures/*.pdf
+python make_statistics.py                                       # statistics.json, statistics.md
+python analyze_zne.py ibm_runs/overlap_zne_20261128_021150      # hardware ZNE comparison
+python zne_sim.py                                               # simulator ZNE comparison, results/zne_sim.json
+```
 
 This guide explains every step of the pipeline, why it is there, and the command that runs it. All commands run in WSL (Ubuntu) inside the shared `qaero-env` environment.
 
@@ -224,6 +241,8 @@ python error_pca.py ibm_runs/main_20261121_061631 ibm_runs/main_20261121_072125 
 
 ## 7. Results so far (ibm_fez, 2026-11-21)
 
+*Development log. Final numbers over all seven overlap runs on two processors are in the paper.*
+
 ### Gate counts and raw accuracy
 
 | | Dense dilation | Spectral |
@@ -270,6 +289,8 @@ Even on the simulated device, with eight time points, the free fit excludes the 
 
 ## 8. Known problems
 
+*Recorded during development; items 1 and 2 were later addressed by the overlap method (section 5b) and are discussed in the paper.*
+
 1. **TVD hides physics errors, and the relaxation time is not yet recovered.** On the independent run (075015):
    - Mean energy at t = 0.1 tau is 1791 K after correction (95% CI 1521 to 1970) against 331 K exact; populations of v >= 4 are 0.055 against 0.0001.
    - Physical fit (start and end fixed): 0.39 tau (95% CI 0.27 to 0.66) after correction, against 0.97 tau exact. Before gate-noise correction it is not applicable: hardware <E> exceeds equilibrium.
@@ -283,7 +304,7 @@ Even on the simulated device, with eight time points, the free fit excludes the 
 
 ## 9. Next steps (in order)
 1. Done: physical observables (tau from two fits, mean energy, tails) with bootstrap intervals in `analyze_ibm.py`. New consequence: run more time points (about eight, 0.05 to 5 tau, about 0.6 RU) so the timescale can be separated from start and end offsets.
-2. Better early-time mitigation: zero-noise extrapolation (about 0.5 RU) or a two-parameter model including PC2, judged on tau.
+2. Done: zero-noise extrapolation compared with the energy-circuit reference on a simulator (`zne_sim.py`) and on hardware (`ibm_runs/overlap_zne_20261128_021150/`, `analyze_zne.py`). A two-parameter model including PC2 remains open.
 3. Done on hardware: <E> measured directly with overlap circuits and an energy-circuit reference; relaxation time recovered (0.98 tau, 95% CI 0.75 to 1.27).
 4. Resource estimates for QSVT or LCHS at 47 vibrational levels and for rovibrational models.
 5. FHO rates; nonlinear V-V transfer stated as future work.
@@ -299,8 +320,11 @@ Even on the simulated device, with eight time points, the free fit excludes the 
 | `composer_to_populations.py` | Converts Composer counts into populations and compares with `composer/expected.json`. |
 | `qaero_sts/mitigation.py` | Ideal output distribution, depolarizing fit and removal, depolarizing direction. |
 | `analyze_overlap.py` | Analysis of overlap runs: four estimators, per-time noise calibration, relaxation-time fits, bootstrap, `overlap.png`. |
-| `make_paper_figures.py` | Regenerates the paper figures (`docs/paper/figures/*.pdf`) from the run folders. |
-| `docs/paper/` | Paper draft: `paper.tex`, `references.bib`, `paper.pdf`. |
+| `make_paper_figures.py` | Regenerates the paper figures (`paper/figures/*.pdf`) from the run folders. |
+| `analyze_zne.py` | Analysis of the hardware ZNE comparison: readout, reference, linear and Richardson estimators on the same shots. |
+| `zne_sim.py` | Simulator ZNE comparison (FakeFez noise model); writes `results/zne_sim.json`. |
+| `JOBS.md` | IBM Quantum job identifiers and QPU time of every hardware run. |
+| `paper/` | Manuscript as submitted: `main_pra.tex`, `references_journal.bib`, `main_pra.pdf`, `figures/`. |
 | `make_statistics.py` | Recomputes every number from every iteration into `statistics.json` (all values) and `statistics.md` (tables). Run after each new hardware run. |
 
 ## 11. Related work (mitigation)

@@ -10,3 +10,10 @@ _to_delete/
 *.out
 *.fdb_latexmk
 *.fls
+
+# Credentials and local config
+.env
+*.env
+qiskit-ibm.json
+*.json.bak
+.qiskit/

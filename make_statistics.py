@@ -551,6 +551,10 @@ def main():
     # only enter the QPU budget.
     other_n = [rd for rd in folders if meta_of(rd).get("n_sys", 3) != N_SYS]
     folders = [rd for rd in folders if rd not in other_n]
+    # ZNE comparison runs (stage overlap_zne) are analysed by analyze_zne.py; here they only enter
+    # the QPU budget.
+    zne = [rd for rd in folders if meta_of(rd).get("stage") == "overlap_zne"]
+    folders = [rd for rd in folders if rd not in zne]
     is_overlap = lambda rd: meta_of(rd).get("stage") in ("overlap", "overlap_ref", "overlap_paired",
                                                           "overlap_spread")
     runs = [analyse_run(rd, ctx, rng) for rd in folders if not is_overlap(rd)]
@@ -564,10 +568,10 @@ def main():
     per_run = {run["folder"]: int(sum(run["quantum_seconds"] or [0])) for run in runs}
     for rep in overlap_runs:
         per_run[rep["folder"]] = int(sum(rep["meta"].get("quantum_seconds") or [0]))
-    for rd in other_n:
+    for rd in other_n + zne:
         per_run[rd.name] = int(sum(meta_of(rd).get("quantum_seconds") or [0]))
     by_account = {}
-    for rd in folders + other_n:
+    for rd in folders + other_n + zne:
         acc = meta_of(rd).get("account") or "not recorded"
         by_account[acc] = by_account.get(acc, 0) + per_run.get(rd.name, 0)
     stats = {
@@ -585,6 +589,7 @@ def main():
                    "total_RU": sum(per_run.values()) / 60.0, "RU_at_start": RU_START,
                    "RU_left_estimate": RU_START - by_account.get(FIRST_ACCOUNT, 0) / 60.0,
                    "seconds_by_account": by_account, "other_ladder_runs": [rd.name for rd in other_n],
+                   "zne_runs": [rd.name for rd in zne],
                    "dashboard_checks": BALANCE_CHECKS},
     }
     (HERE / "statistics.json").write_text(json.dumps(stats, indent=2))
