@@ -324,6 +324,7 @@ Even on the simulated device, with eight time points, the free fit excludes the 
 | `analyze_zne.py` | Analysis of the hardware ZNE comparison: readout, reference, linear and Richardson estimators on the same shots. |
 | `zne_sim.py` | Simulator ZNE comparison (FakeFez noise model); writes `results/zne_sim.json`. |
 | `JOBS.md` | IBM Quantum job identifiers and QPU time of every hardware run. |
+| `NEXT_HARDWARE_RUNS.md` | Planning note for the final hardware runs, kept unedited as written on 2026-11-28. Section 6 fixes the ZNE protocol (estimators, fits, bootstrap) before the hardware run; run labels (I-, P-, L-) refer to the author's run log. |
 | `paper/` | Manuscript as submitted: `main_pra.tex`, `references_journal.bib`, `main_pra.pdf`, `figures/`. |
 | `make_statistics.py` | Recomputes every number from every iteration into `statistics.json` (all values) and `statistics.md` (tables). Run after each new hardware run. |
 
